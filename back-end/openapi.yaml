@@ -1,0 +1,776 @@
+openapi: 3.0.0
+info:
+  title: Video Provider API
+  version: 1.0.0
+  description: |
+    API documentation for Video Provider application - a platform for AI-powered image generation.
+    
+    ## Features
+    - User authentication and authorization
+    - AI-powered image generation with multiple art styles
+    - Image upload and processing
+    - Generation history and management
+    - Pagination support for large datasets
+    
+    ## Authentication
+    This API uses JWT (JSON Web Tokens) for authentication. Include the token in the Authorization header:
+    ```
+    Authorization: Bearer <your-jwt-token>
+    ```
+    
+    ## Rate Limiting
+    - Image generation requests are limited to prevent model overload
+    - Pagination is enforced for generation history queries
+    
+  contact:
+    name: API Support
+    email: support@videoprovider.com
+    url: https://videoprovider.com/support
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: https://videoprovider.com/terms
+
+servers:
+  - url: http://localhost:4000
+    description: Development server
+  - url: https://api.videoprovider.com
+    description: Production server
+
+paths:
+  /api/auth/register:
+    post:
+      summary: Register a new user
+      description: Create a new user account with email, password, and username
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              valid_user:
+                summary: Valid user registration
+                value:
+                  email: "user@example.com"
+                  password: "securepassword123"
+                  username: "johndoe"
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              examples:
+                success:
+                  summary: Successful registration
+                  value:
+                    success: true
+                    data:
+                      user:
+                        id: "123e4567-e89b-12d3-a456-426614174000"
+                        email: "user@example.com"
+                        username: "johndoe"
+                        createdAt: "2024-01-01T00:00:00.000Z"
+                        updatedAt: "2024-01-01T00:00:00.000Z"
+                      token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                      refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        '400':
+          description: Bad request - validation errors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                validation_error:
+                  summary: Validation errors
+                  value:
+                    success: false
+                    message: "Validation failed"
+                    errors: ["Email is required", "Password must be at least 6 characters long"]
+        '409':
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                user_exists:
+                  summary: User already exists
+                  value:
+                    success: false
+                    message: "User with this email already exists"
+
+  /api/auth/login:
+    post:
+      summary: Login user
+      description: Authenticate user with email and password
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              valid_login:
+                summary: Valid login credentials
+                value:
+                  email: "user@example.com"
+                  password: "securepassword123"
+      responses:
+        '200':
+          description: User logged in successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              examples:
+                success:
+                  summary: Successful login
+                  value:
+                    success: true
+                    data:
+                      user:
+                        id: "123e4567-e89b-12d3-a456-426614174000"
+                        email: "user@example.com"
+                        username: "johndoe"
+                        createdAt: "2024-01-01T00:00:00.000Z"
+                        updatedAt: "2024-01-01T00:00:00.000Z"
+                      token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                      refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        '400':
+          description: Bad request - validation errors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_credentials:
+                  summary: Invalid credentials
+                  value:
+                    success: false
+                    message: "Invalid email or password"
+
+  /api/auth/logout:
+    post:
+      summary: Logout user
+      description: Invalidate user's JWT token
+      tags:
+        - Authentication
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User logged out successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+        '401':
+          description: Unauthorized - invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/profile:
+    get:
+      summary: Get user profile
+      description: Retrieve current user's profile information
+      tags:
+        - Authentication
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/User'
+              examples:
+                success:
+                  summary: User profile
+                  value:
+                    success: true
+                    data:
+                      user:
+                        id: "123e4567-e89b-12d3-a456-426614174000"
+                        email: "user@example.com"
+                        username: "johndoe"
+                        createdAt: "2024-01-01T00:00:00.000Z"
+                        updatedAt: "2024-01-01T00:00:00.000Z"
+        '401':
+          description: Unauthorized - invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/image-generation:
+    post:
+      summary: Generate a new image
+      description: |
+        Generate a new image using AI based on a text prompt and reference image.
+        The generation process may take 2-5 seconds to complete.
+      tags:
+        - Image Generation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - prompt
+                - style
+                - image
+              properties:
+                prompt:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: Text prompt describing the desired image
+                  example: "A beautiful sunset over mountains with a lake reflection"
+                style:
+                  type: string
+                  enum: [realistic, cartoon, anime, oil_painting, watercolor]
+                  description: Art style for the generated image
+                  example: "realistic"
+                image:
+                  type: string
+                  format: binary
+                  description: Reference image file (JPEG, PNG, WebP)
+            examples:
+              realistic_landscape:
+                summary: Realistic landscape generation
+                value:
+                  prompt: "A serene mountain landscape at sunset"
+                  style: "realistic"
+                  image: "[binary image data]"
+      responses:
+        '200':
+          description: Image generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGenerationResponse'
+              examples:
+                success:
+                  summary: Successful generation
+                  value:
+                    success: true
+                    data:
+                      id: "gen_1234567890_abc123def"
+                      imageUrl: "https://picsum.photos/512/512?random=1234567890"
+                      prompt: "A serene mountain landscape at sunset"
+                      style: "realistic"
+                      createdAt: "2024-01-01T12:00:00.000Z"
+                      status: "completed"
+        '400':
+          description: Bad request - missing required fields or invalid image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                missing_fields:
+                  summary: Missing required fields
+                  value:
+                    success: false
+                    message: "Prompt and style are required"
+                invalid_image:
+                  summary: Invalid image file
+                  value:
+                    success: false
+                    message: "Image file is required"
+        '401':
+          description: Unauthorized - invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service unavailable - model overloaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                model_overloaded:
+                  summary: Model overloaded
+                  value:
+                    success: false
+                    message: "Model overloaded"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      summary: Get user's image generations with pagination
+      description: |
+        Retrieve a paginated list of the current user's image generations.
+        Results are ordered by creation date (newest first).
+      tags:
+        - Image Generation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          description: Number of generations to return
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 5
+          example: 10
+        - name: offset
+          in: query
+          description: Number of generations to skip
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          example: 0
+      responses:
+        '200':
+          description: Generations retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationsResponse'
+              examples:
+                success:
+                  summary: Paginated generations
+                  value:
+                    success: true
+                    data:
+                      generations:
+                        - id: "gen_1234567890_abc123def"
+                          imageUrl: "https://picsum.photos/512/512?random=1234567890"
+                          prompt: "A serene mountain landscape at sunset"
+                          style: "realistic"
+                          createdAt: "2024-01-01T12:00:00.000Z"
+                          status: "completed"
+                        - id: "gen_1234567891_def456ghi"
+                          imageUrl: "https://picsum.photos/512/512?random=1234567891"
+                          prompt: "A cute cartoon cat"
+                          style: "cartoon"
+                          createdAt: "2024-01-01T11:30:00.000Z"
+                          status: "completed"
+                      pagination:
+                        total: 25
+                        page: 1
+                        limit: 10
+                        totalPages: 3
+                        hasNext: true
+                        hasPrevious: false
+        '401':
+          description: Unauthorized - invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/image-generation/{id}:
+    get:
+      summary: Get a specific image generation by ID
+      description: Retrieve details of a specific image generation
+      tags:
+        - Image Generation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Generation ID
+          example: "gen_1234567890_abc123def"
+      responses:
+        '200':
+          description: Generation retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ImageGenerationResponse'
+        '401':
+          description: Unauthorized - invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Generation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete a specific image generation
+      description: Permanently delete an image generation
+      tags:
+        - Image Generation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Generation ID
+          example: "gen_1234567890_abc123def"
+      responses:
+        '200':
+          description: Generation deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Generation deleted successfully"
+        '401':
+          description: Unauthorized - invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Generation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT token obtained from the login endpoint.
+        Include the token in the Authorization header as: `Bearer <token>`
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: User unique identifier
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        email:
+          type: string
+          format: email
+          description: User email address
+          example: "user@example.com"
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          description: User username
+          example: "johndoe"
+        createdAt:
+          type: string
+          format: date-time
+          description: User creation timestamp
+          example: "2024-01-01T00:00:00.000Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: User last update timestamp
+          example: "2024-01-01T00:00:00.000Z"
+      required:
+        - id
+        - email
+        - username
+        - createdAt
+        - updatedAt
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address
+          example: "user@example.com"
+        password:
+          type: string
+          minLength: 6
+          maxLength: 128
+          description: User password
+          example: "securepassword123"
+      additionalProperties: false
+
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+        - username
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address
+          example: "user@example.com"
+        password:
+          type: string
+          minLength: 6
+          maxLength: 128
+          description: User password
+          example: "securepassword123"
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          description: User username
+          example: "johndoe"
+      additionalProperties: false
+
+    AuthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Request success status
+          example: true
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            token:
+              type: string
+              description: JWT access token
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            refreshToken:
+              type: string
+              description: JWT refresh token
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          required:
+            - user
+            - token
+            - refreshToken
+      required:
+        - success
+        - data
+
+    ImageGenerationRequest:
+      type: object
+      required:
+        - prompt
+        - style
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Text prompt for image generation
+          example: "A beautiful sunset over mountains with a lake reflection"
+        style:
+          type: string
+          enum: [realistic, cartoon, anime, oil_painting, watercolor]
+          description: Art style for the generated image
+          example: "realistic"
+      additionalProperties: false
+
+    ImageGenerationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Generation unique identifier
+          example: "gen_1234567890_abc123def"
+        imageUrl:
+          type: string
+          format: uri
+          description: URL of the generated image
+          example: "https://picsum.photos/512/512?random=1234567890"
+        prompt:
+          type: string
+          description: Text prompt used for generation
+          example: "A beautiful sunset over mountains with a lake reflection"
+        style:
+          type: string
+          description: Art style used for generation
+          example: "realistic"
+        createdAt:
+          type: string
+          format: date-time
+          description: Generation creation timestamp
+          example: "2024-01-01T12:00:00.000Z"
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+          description: Generation status
+          example: "completed"
+      required:
+        - id
+        - imageUrl
+        - prompt
+        - style
+        - createdAt
+        - status
+
+    GenerationsQuery:
+      type: object
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 5
+          description: Number of generations to return
+          example: 10
+        offset:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Number of generations to skip
+          example: 0
+      additionalProperties: false
+
+    GenerationsResponse:
+      type: object
+      properties:
+        generations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageGenerationResponse'
+        pagination:
+          type: object
+          properties:
+            total:
+              type: integer
+              description: Total number of generations
+              example: 25
+            page:
+              type: integer
+              description: Current page number
+              example: 1
+            limit:
+              type: integer
+              description: Number of items per page
+              example: 10
+            totalPages:
+              type: integer
+              description: Total number of pages
+              example: 3
+            hasNext:
+              type: boolean
+              description: Whether there is a next page
+              example: true
+            hasPrevious:
+              type: boolean
+              description: Whether there is a previous page
+              example: false
+          required:
+            - total
+            - page
+            - limit
+            - totalPages
+            - hasNext
+            - hasPrevious
+      required:
+        - generations
+        - pagination
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          description: Error message
+          example: "An error occurred"
+        errors:
+          type: array
+          items:
+            type: string
+          description: Array of validation errors
+          example: ["Email is required", "Password must be at least 6 characters long"]
+      required:
+        - success
+        - message
+
+tags:
+  - name: Authentication
+    description: User authentication and authorization endpoints
+  - name: Image Generation
+    description: AI-powered image generation and management endpoints

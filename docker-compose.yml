@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: video-provider-db
+    environment:
+      POSTGRES_DB: video_provider
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - video-provider-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./back-end
+      dockerfile: Dockerfile
+    container_name: video-provider-backend
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/video_provider?schema=public
+      JWT_SECRET: your-jwt-secret-here
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+    networks:
+      - video-provider-network
+    volumes:
+      - ./back-end:/app
+      - /app/node_modules
+
+  # Frontend
+  frontend:
+    build:
+      context: ./front-end
+      dockerfile: Dockerfile
+    container_name: video-provider-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - video-provider-network
+    volumes:
+      - ./front-end:/app
+      - /app/node_modules
+
+volumes:
+  postgres_data:
+
+networks:
+  video-provider-network:
+    driver: bridge

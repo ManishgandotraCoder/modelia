@@ -1,0 +1,6 @@
+back-end/node_modules
+front-end/node_modules
+back-end/dist
+front-end/dist
+back-end/coverage
+e2e
